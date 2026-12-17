@@ -4,4 +4,6 @@ upload/
 *.ps1
 *.cmd
 *.sh
-security-tools/
+security-tools/README_JA.txt
+security-tools/*.test.mjs
+dist/

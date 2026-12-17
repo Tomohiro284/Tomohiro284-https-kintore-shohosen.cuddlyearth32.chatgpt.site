@@ -4,6 +4,7 @@
 
 ## 公開サイト
 
+- Vercel（正規URL） https://kintore-shohosen.vercel.app/
 - GitHub Pages: https://tomohiro284.github.io/Tomohiro284-https-kintore-shohosen.cuddlyearth32.chatgpt.site/
 - 既存公開版: https://kintore-shohosen.nomytin.chatgpt.site/
 
@@ -19,11 +20,11 @@
 
 ## 公開方法
 
-mainブランチへの更新でGitHub Pages用ワークフローが実行され、初回はPagesを有効化して以後は自動公開します。
+mainへの更新でVercelとGitHub Pagesがそれぞれ node build.mjs を実行し、検査済みの配信対象だけを dist に出力します。端末検査ツールや資料は公開リポジトリから取得できます。サイトから端末検査は実行しません。ローカルで再ビルドする際は、前回の dist を別の場所へ移してください。
 
 ## 広告掲載
 
-AdSense等の審査後、発行された広告コードを3か所の `data-ad-placement` 要素へ設定し、`ads.txt` の例を実際のパブリッシャーIDへ置き換えてください。ID未設定でもサイト機能は停止しません。
+AdSense等の審査後、発行された広告コードを3か所の `data-ad-placement` 要素へ設定し、`ads.txt` の例を実際のパブリッシャーIDへ置き換えてください。外部広告の配信前に vercel.json のCSPと検査ルールを公式の配信先に合わせて見直し、プライバシー表示を更新してください。ID未設定でもサイト機能は停止しません。
 
 ## ファイル
 

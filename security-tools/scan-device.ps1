@@ -15,4 +15,4 @@ try {
         Write-Output 'Review Windows Security > Protection History. A returned scan command does not prove absence of malware.'
     }
     exit 0
-} catch { Write-Error $_; exit 2 }
+} catch { Write-Error -ErrorRecord $_ -ErrorAction Continue; exit 2 }

@@ -1,5 +1,6 @@
 // No network requests. Scan explicit public files before deploying.
 import {readFileSync, statSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
 import {resolve} from 'node:path';
 export function inspect(text) {
   const rules = [
@@ -8,11 +9,11 @@ export function inspect(text) {
     ['aws-access-key', /\b(?:AKIA|ASIA)[A-Z0-9]{16}\b/],
     ['openai-key', /\bsk-(?:proj-|svcacct-)?[A-Za-z0-9_-]{30,}\b/],
     ['dangerous-code', /\b(?:eval|Function)\s*\(/],
-    ['remote-script', /<script\b[^>]*\bsrc\s*=\s*["'](?:https?:)?\/\//i]
+    ['remote-script', /<script\b[^>]*\bsrc\s*=\s*["']?(?:https?:)?\/\//i]
   ];
   return rules.filter(([,r])=>r.test(text)).map(([name])=>name);
 }
-if (process.argv[1] && resolve(process.argv[1]) === new URL(import.meta.url).pathname) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const files=process.argv.slice(2); let failed=false;
   if (!files.length) { console.error('Pass public text file paths.'); process.exit(2); }
   for (const file of files) {

@@ -5,3 +5,14 @@
 /* 504種目を一括表示してもスクロールを軽く保つ */
 .search-results > *, .library-item { content-visibility:auto; contain-intrinsic-size:1px 180px; }
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
+
+#parts-label{display:block;font-size:13px;margin-bottom:8px}
+#manual .row{align-items:center;justify-content:space-between;margin-top:12px}
+#manual li,#rm li{font-size:14px;margin:9px 0}
+#manual button:disabled{opacity:.55;cursor:default}
+#save-status{font-size:14px;font-weight:700}
+.search-results > button{contain-intrinsic-size:auto 74px}
+.file{position:relative}.file input{display:block;position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.file:focus-within,:focus-visible{outline:3px solid #1262a3;outline-offset:3px}
+@media(max-width:520px){.wrap{padding-inline:14px}.panel,.backup{padding:15px}.goal,.fields>*,.guide-grid>*{min-width:0}.goal strong{font-size:14px}.row .subtle,.chips button{min-height:44px}.hero-art{padding:10px;box-shadow:6px 6px 0 #e0e1df}.hero h1{font-size:clamp(26px,8.3vw,36px)}.hero{padding:30px 18px}.stats-strip{gap:10px}.stats-strip div{min-width:0;flex:1}.stats-strip a{flex-basis:100%}.header nav{gap:8px 15px}}
+@media print{.stats-strip{display:none}}

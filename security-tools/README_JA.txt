@@ -12,7 +12,7 @@ sh scan-device.sh /絶対パス/検査対象
 公開前: Node.js で node security-tools/check-release.mjs index.html script.js style.css
 指定したファイルの秘密鍵・既知トークン形式・動的コード実行・外部scriptを検出します。
 検出値そのものは表示しません。すべての秘密情報や難読化コードの検出はできません。
-GitHub Actionsに自動チェックを追加しますが、ブランチ保護やVercelのデプロイ停止とは連動していません。
+GitHub PagesとVercelでは node build.mjs が配信対象のテキストを検査します。該当するとビルドを停止します。GitHubへのコミット自体を止める機能はありません。
 
 検証: リリース検査5件とシェル構文を確認済み。Windows Defender / ClamAVの実機スキャンは未実行です。
 スマホやタブレットの全領域検査はこのWebサイトやこれらのスクリプトではできません。
