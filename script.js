@@ -42,7 +42,7 @@ function eligibleExercises(){let level=Number($('level').value),g=activeGoal();r
 function renderCandidates(){
  const candidates=eligibleExercises();
  $('candidate-title').textContent='条件に合う種目をすべて見る（'+candidates.length+'種目）';
- $('candidate-list').textContent=candidates.map(ex=>ex.name+'（'+muscleLabel(ex)+'）').join('、')||'該当する種目がありません。部位・器具・経験を変更してください。';
+ $('candidate-list').innerHTML=candidates.map(ex=>`<button type="button" data-candidate="${escape(ex.id)}" aria-pressed="${state.manual.has(ex.id)}" class="${state.manual.has(ex.id)?'selected':''}">${state.manual.has(ex.id)?'✓ ':''}${escape(ex.name)}</button>`).join(' ')||'該当する種目がありません。部位・器具・経験を変更してください。';
 }
 $('part-mode').onchange=()=>{invalidate();renderCandidates();};
 function pick(){const manual=[...state.manual].map(id=>exercises.find(e=>e.id===id)).filter(Boolean);if(manual.length)return manual;let pool=eligibleExercises();let chosen=[];for(let m of state.parts){let e=pool.find(x=>muscleMatch(x,m)&&!chosen.includes(x));if(e)chosen.push(e)}for(let e of pool){if(chosen.length>=($('count').value==='all'?exercises.length:Number($('count').value)))break;if([...state.parts].some(m=>muscleMatch(e,m))&&!chosen.includes(e))chosen.push(e)}return chosen.slice(0,($('count').value==='all'?exercises.length:Number($('count').value)))}
@@ -137,17 +137,48 @@ $('gear').addEventListener('click',e=>{let b=e.target.closest('[data-gear]');if(
 $('muscles').addEventListener('click',e=>{let b=e.target.closest('[data-part]');if(!b)return;state.parts.has(b.dataset.part)?state.parts.delete(b.dataset.part):state.parts.add(b.dataset.part);invalidate();renderChoices()});
 $('preset-gym').onclick=()=>{state.gear=new Set(['body','dumbbell','bench','machine','cable']);invalidate();renderChoices()};$('preset-home').onclick=()=>{state.gear=new Set(['body']);invalidate();renderChoices()};
 $('level').onchange=()=>{invalidate();renderChoices()};$('count').onchange=invalidate;$('rm-method').onchange=()=>{$('plan-method').value=$('rm-method').value;renderRM();updateResult()};$('rm-weight').oninput=renderRM;$('rm-reps').oninput=renderRM;
-$('search').oninput=renderSearch;$('available').onchange=renderSearch;$('search-results').onclick=e=>{let b=e.target.closest('[data-ex]');if(!b)return;let id=b.dataset.ex;if(state.manual.has(id)){removeDraft(id);return;}else if(state.manual.size<15)state.manual.add(id);else {$('match-count').textContent='15種目まで選べます。追加するには選択済みの種目を外してください。';return}invalidate();renderChoices()};
+$('search').oninput=renderSearch;$('available').onchange=renderSearch;$('search-results').onclick=e=>{let b=e.target.closest('[data-ex]');if(!b)return;let id=b.dataset.ex;if(state.manual.has(id)){removeDraft(id);return;}else if(state.manual.size<15)state.manual.add(id);else {$('match-count').textContent='15種目まで選べます。追加するには選択済みの種目を外してください。';return}invalidate();renderChoices();selectForWeight(id)};
 const recordPicker=$('record-ex');
+function selectForWeight(id){
+ const ex=exercises.find(item=>item.id===id);
+ if(ex && (ex.mode==='weight'||ex.loaded)){
+  $('weight-search').value='';
+  filterWeights();
+  recordPicker.value=id;
+  showRecord();
+ }
+}
+$('candidate-list').onclick=event=>{
+ const button=event.target.closest('[data-candidate]');
+ if(!button)return;
+ const id=button.dataset.candidate;
+ if(state.manual.has(id))removeDraft(id);
+ else if(addDraft(id))selectForWeight(id);
+};
+
 function filterWeights(){
- const hits=searchItems(exercises.filter(e=>e.mode==='weight'||e.loaded),$('weight-search').value);
+ const hits=searchItems(exercises.filter(e=>e.mode==='weight'||e.loaded),$('weight-search').value).sort((a,b)=>Number(state.manual.has(b.id))-Number(state.manual.has(a.id)));
  recordPicker.innerHTML='<option value="">'+(hits.length?'種目を選ぶ':'該当なし')+'</option>'+hits.map(e=>`<option value="${escape(e.id)}">${escape(e.name)}（${escape(e.unit)}）</option>`).join('');
  showRecord();
 }
 $('weight-search').oninput=filterWeights;
 for(let n=1;n<=10;n++){for(const field of ['held-reps','target-reps'])$(field).add(new Option(n+'回',n));}
 $('plan-method').innerHTML=$('rm-method').innerHTML;
-function showRecord(){const r=state.records[recordPicker.value]||{};$('held').value=r.weight||'';$('held-reps').value=r.reps||1;$('target-reps').value=r.target||'';}
+const estimateOutput=document.createElement('output');
+$('plan-method').parentElement.after(estimateOutput);
+function previewRecord(){
+ const weight=Number($('held').value);
+ const reps=Number($('held-reps').value);
+ const method=$('plan-method').value;
+ const max=estimate(weight,reps)?.[method];
+ const target=Number($('target-reps').value);
+ const factor=target && estimate(1,target)?.[method];
+ const ex=exercises.find(item=>item.id===recordPicker.value);
+ estimateOutput.textContent=!ex?'重量を確認する種目を選択してください。':!max?ex.name+'の実績重量と回数を入力してください。':ex.name+' の推定1RM '+max.toFixed(1)+' kg'+(factor?' ／ '+target+'回が限界となる推定重量 '+(max/factor).toFixed(1)+' kg':'');
+}
+$('held').addEventListener('input',previewRecord);
+for(const id of ['held-reps','target-reps','plan-method'])$(id).addEventListener('change',previewRecord);
+function showRecord(){const r=state.records[recordPicker.value]||{};$('held').value=r.weight||'';$('held-reps').value=r.reps||1;$('target-reps').value=r.target||'';previewRecord();}
 filterWeights();
 recordPicker.onchange=()=>{showRecord();if(recordPicker.value){if(!addDraft(recordPicker.value)){recordPicker.value='';showRecord();}}};
 function addDraft(id){
