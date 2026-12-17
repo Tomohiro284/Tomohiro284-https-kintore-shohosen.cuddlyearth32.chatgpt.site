@@ -6,3 +6,5 @@
 @media print{.header,.hero,.panel,.backup,#rm,#guide,footer,.ad-slot,#library,#faq,#policies,.stats-strip{display:none!important}#result{display:block}.plan-card,.training-note{break-inside:avoid}body{background:white}}
 
 #muscles+label{margin-top:16px}#candidate-list{max-height:18rem;overflow:auto}
+
+.draft{padding:18px;background:#fff3f4;margin-bottom:16px}.draft h3{margin:0 0 10px}.draft .hint{margin-bottom:0}
