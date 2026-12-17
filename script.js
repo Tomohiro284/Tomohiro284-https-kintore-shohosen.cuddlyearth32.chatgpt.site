@@ -14,14 +14,62 @@ $('gear').innerHTML=Object.entries(equipment).map(([k,v])=>`<button type="button
 $('manual-part').innerHTML+=Object.entries(muscles).map(([id,name])=>`<option value="${escape(id)}">${escape(name)}</option>`).join('');
 $('manual-part').onchange=renderSearch;
 $('clear-manual').onclick=()=>{state.manual.clear();invalidate();renderChoices()};
-function invalidate(){state.plan=[];$('result').replaceChildren();$('status').textContent='';$('save-status').textContent=''}
+function invalidate(){generated=false;state.plan=[];$('result').replaceChildren();$('status').textContent='';$('save-status').textContent=''}
 function renderSearch(){const part=$('manual-part').value;let q=normalizeText($('search').value),filtered=exercises.filter(e=>(!part||muscleMatch(e,part))&&(!$('available').checked||available(e))&&(!q||normalizeText([e.name,...(e.aliases||[])].join(' ')).includes(q)));$('match-count').textContent=filtered.length+' / '+exercises.length+'種目・選択中 '+state.manual.size+' / 15';$('clear-manual').disabled=!state.manual.size;$('search-results').innerHTML=filtered.map(e=>`<button type="button" data-ex="${escape(e.id)}" class="${state.manual.has(e.id)?'selected':''}" aria-pressed="${state.manual.has(e.id)}"><strong>${escape(e.name)}</strong><small>${escape(muscles[e.muscle])} · ${escape(e.equipment.map(k=>equipment[k]).join('・'))}</small></button>`).join('')||'<p>該当する種目がありません。</p>'}
 function estimate(weight,reps,rir=0){let n=reps+rir;if(!(weight>0&&weight<=1000&&Number.isInteger(reps)&&reps>=1&&Number.isInteger(rir)&&rir>=0&&rir<=4&&n<=10))return null;if(n===1)return {average:weight,epley:weight,brzycki:weight,nsca:weight};let epley=weight*(1+n/30),brzycki=weight*36/(37-n),pct=DATA.rmTable.find(row=>row[1]===n)?.[0];return {average:(epley+brzycki)/2,epley,brzycki,nsca:pct?weight/(pct/100):null}}
 function prescription(ex){let goal=activeGoal(),level=Number($('level').value),foundation=level===0&&['strength','power','neural','speed','athletic'].includes(goal.id)||goal.id==='neural'&&level<2;if(foundation)goal=goals.find(g=>g.id==='health');let isolation=!ex.compound&&ex.mode==='weight',moderate=['strength','athletic','neural'].includes(goal.id)&&(isolation||goal.id==='neural'&&!ex.flags?.includes('N')),intermediate=level===1&&['strength','athletic'].includes(goal.id);return {sets:level===0?2:goal.sets,low:moderate?8:intermediate?4:goal.reps[0],high:moderate?12:intermediate?6:goal.reps[1],pct:moderate?.65:intermediate?.8:goal.pct,rest:goal.rest,rir:level===0?Math.max(3,goal.rir):goal.rir,auto:ex.mode==='weight'&&ex.autoEstimate!==false&&!ex.manualOnly&&ex.level<=level&&!['speed','power'].includes(goal.id)}}
 function pick(){const manual=[...state.manual].map(id=>exercises.find(e=>e.id===id)).filter(Boolean);if(manual.length)return manual;let level=Number($('level').value),g=activeGoal(),pool=exercises.filter(e=>available(e)&&e.level<=level&&!e.manualOnly&&(g.id==='power'&&level>0?e.mode==='power':g.id==='speed'&&level>0?e.flags?.includes('S'):e.mode!=='power')).sort((a,b)=>(a.priority??1)-(b.priority??1)||Number(b.compound)-Number(a.compound));let chosen=[];for(let m of state.parts){let e=pool.find(x=>muscleMatch(x,m)&&!chosen.includes(x));if(e)chosen.push(e)}for(let e of pool){if(chosen.length>=Number($('count').value))break;if([...state.parts].some(m=>muscleMatch(e,m))&&!chosen.includes(e))chosen.push(e)}return chosen.slice(0,Number($('count').value))}
 function calc(ex,rec){let p=prescription(ex),rm=estimate(Number(rec?.weight),Number(rec?.reps??8),Number(rec?.rir??2));if(!p.auto||!rm)return null;let step=Number(rec.step||$('step').value),special=ex.equipment.some(e=>['tricepsBar','trapBar','ezBar'].includes(e)),base=special?Number(rec.bar):ex.equipment.includes('barbell')&&ex.unit==='バー込み総重量'?Number($('bar').value):0;if(special&&!rec.bar)return null;if(!(step>=.25&&step<=20&&base>=0&&base<=100))return null;let target=rm[$('rm-method').value]*p.pct;if(base===0&&target<step)return null;if(!(target>=base&&target>0))return null;return Math.round((base+Math.floor((target-base+1e-9)/step)*step)*100)/100}
-function renderPlan(){$('status').textContent='';$('save-status').textContent='';state.plan=pick();if(!state.plan.length){$('status').textContent='選んだ条件に合う種目がありません。部位・器具・経験を見直してください。';$('result').innerHTML='';return}if(state.manual.size){let missing=new Set(state.plan.flatMap(e=>e.equipment.filter(k=>!state.gear.has(k)&&!(k==='barbell'&&state.gear.has('olympicBar')))));if(missing.size)$('status').textContent='自由選択の種目には未選択の器具が含まれます：'+[...missing].map(k=>equipment[k]).join('・')}else $('status').textContent='';updateResult();$('result').scrollIntoView({behavior:'smooth',block:'start'})}
-function updateResult(){if(!state.plan.length)return;$('result').innerHTML=`<div class="heading"><span class="eyebrow">YOUR PLAN</span><h2>今日のトレーニング<span class="dot">.</span></h2><p>${escape(activeGoal().name)} · ${state.plan.length}種目</p></div>`+state.plan.map((ex,i)=>{let p=prescription(ex),r=state.records[ex.id]||{},load=calc(ex,r),special=ex.equipment.some(e=>['tricepsBar','trapBar','ezBar'].includes(e));return `<article class="plan-card"><span class="badge">${String(i+1).padStart(2,'0')} · ${escape(muscles[ex.muscle])} · ${escape(ex.equipment.map(k=>equipment[k]).join('・'))}</span><h3>${escape(ex.name)}</h3><div class="metrics"><span>${p.sets}セット</span><span>${ex.mode==='time'?'20〜30秒':p.low+'〜'+p.high+'回'}</span><span>${load===null?ex.mode==='weight'?'重量を調整':ex.mode==='band'?'張りを調整':ex.mode==='power'?'速度を優先':'自重・姿勢を調整':load+'kg'}</span><span>休憩${p.rest/60}分</span></div><p>${escape(ex.cue)}</p>${p.auto?`<div class="fields"><label>前回の重量（${escape(ex.unit)}）<input type="number" min="0.25" max="1000" step="0.25" data-record="${escape(ex.id)}" data-field="weight" value="${escape(r.weight||'')}"></label><label>挙がった回数<input type="number" min="1" max="10" data-record="${escape(ex.id)}" data-field="reps" value="${escape(r.reps||'8')}"></label><label>あと何回できた？<select data-record="${escape(ex.id)}" data-field="rir">${[0,1,2,3,4].map(n=>`<option value="${n}" ${String(r.rir??'2')===String(n)?'selected':''}>${n}回</option>`).join('')}</select></label><label>この種目の刻み（kg）<input type="number" min="0.25" max="20" step="0.25" data-record="${escape(ex.id)}" data-field="step" value="${escape(r.step||$('step').value)}"></label>${special?`<label>このバー自体の重量（kg）<input type="number" min="0.25" max="100" step="0.25" placeholder="実物の重量を入力" data-record="${escape(ex.id)}" data-field="bar" value="${escape(r.bar||'')}"></label>`:''}</div><p>${special&&!r.bar?'このバー自体の重量を確認して入力してください。':!r.weight?'記録がなければ軽い負荷で試してください。':load===null?'記録・回数・刻みを確認してください。':'同じ種目と器具の記録から推定した開始重量です。姿勢と余裕回数で調整してください。'}</p>`:'<p>この種目は軽い負荷からフォームを確認し、重量を自動計算せずに調整します。</p>'}</article>`}).join('')}
+function renderPlan(){generated=true;$('status').textContent='';$('save-status').textContent='';state.plan=pick();if(!state.plan.length){$('status').textContent='選んだ条件に合う種目がありません。部位・器具・経験を見直してください。';updateResult();return}if(state.manual.size){let missing=new Set(state.plan.flatMap(e=>e.equipment.filter(k=>!state.gear.has(k)&&!(k==='barbell'&&state.gear.has('olympicBar')))));if(missing.size)$('status').textContent='自由選択の種目には未選択の器具が含まれます：'+[...missing].map(k=>equipment[k]).join('・')}else $('status').textContent='';updateResult();$('result').scrollIntoView({behavior:'smooth',block:'start'})}
+const trainingOptions = ['bfr', 'belt'];
+let generated = false;
+const optionEnabled = name => document.querySelector(`input[name="${name}"][value="on"]`).checked;
+const bfrExerciseIds = new Set(['curl', 'pushdown', 'band-triceps', 'legext', 'legcurl', 'body-squat']);
+const beltExerciseIds = new Set(['squat', 'rx-front-squat', 'rx-deadlift', 'bb-rdl',
+ 'rx-sumo-deadlift', 'rx-deficit-deadlift', 'rx-snatch-grip-deadlift', 'extra-trap-bar-deadlift', 'extra-smith-rdl']);
+
+function renderBfrCandidates() {
+ const candidates = exercises.filter(ex => bfrExerciseIds.has(ex.id) && available(ex) &&
+  [...state.parts].some(part => muscleMatch(ex, part)));
+ const list = candidates.length
+  ? '<ul>' + candidates.map(ex => `<li>${escape(ex.name)}（${escape(muscles[ex.muscle])}）</li>`).join('') + '</ul>'
+  : '<p>選んだ部位と器具に合う候補がありません。腕や太ももの部位と、使える器具を確認してください。</p>';
+ return `<section class="training-note" aria-labelledby="bfr-result">
+  <h3 id="bfr-result">加圧トレーニングの相談用候補</h3>
+  <p>専用カフで腕や脚の血流を制限しながら行う方法です。開始前に専門家へ相談し、実施の可否・圧・負荷・回数を確認してください。以下の通常メニューの重量や回数を加圧時に流用しないでください。</p>
+  ${list}
+  <a href="https://www.ausport.gov.au/ais/position_statements/blood-flow-restriction-training-guidelines" target="_blank" rel="noopener">Australian Institute of Sportのガイドライン（英語） ↗</a>
+ </section>`;
+}
+
+function renderBeltNote() {
+ const message = state.plan.some(ex => beltExerciseIds.has(ex.id))
+  ? '「腰ベルト使用可」と表示した種目で、体幹を支える補助として使えます。着用だけを理由に重量を増やさず、フォームとセーフティを優先してください。'
+  : '今回のメニューには、腰ベルトの使用目安を表示する種目がありません。';
+ return `<section class="training-note" aria-labelledby="belt-result"><h3 id="belt-result">腰ベルトの使用目安</h3><p>${message}</p></section>`;
+}
+
+for (const name of trainingOptions) {
+ for (const input of document.querySelectorAll(`input[name="${name}"]`)) {
+  input.addEventListener('change', () => {
+   $('save-status').textContent = '';
+   updateResult();
+  });
+ }
+}
+
+function updateResult(){
+if (!generated) return;
+const bfrEnabled = optionEnabled('bfr');
+const beltEnabled = optionEnabled('belt');
+if (!state.plan.length) {
+ $('result').innerHTML = bfrEnabled ? renderBfrCandidates() : '';
+ return;
+}
+$('result').innerHTML=`<div class="heading"><span class="eyebrow">YOUR PLAN</span><h2>今日のトレーニング<span class="dot">.</span></h2><p>${escape(activeGoal().name)} · ${state.plan.length}種目</p></div>`
+ +(bfrEnabled ? renderBfrCandidates() + '<h3 class="regular-plan-heading">通常メニュー（加圧なし）</h3>' : '')
+ +(beltEnabled ? renderBeltNote() : '')
+ +state.plan.map((ex,i)=>{let p=prescription(ex),r=state.records[ex.id]||{},load=calc(ex,r),special=ex.equipment.some(e=>['tricepsBar','trapBar','ezBar'].includes(e));return `<article class="plan-card"><span class="badge">${String(i+1).padStart(2,'0')} · ${escape(muscles[ex.muscle])} · ${escape(ex.equipment.map(k=>equipment[k]).join('・'))}</span><h3>${escape(ex.name)}</h3>${beltEnabled && beltExerciseIds.has(ex.id) ? '<p class="belt-label">腰ベルト使用可</p>' : ''}<div class="metrics"><span>${p.sets}セット</span><span>${ex.mode==='time'?'20〜30秒':p.low+'〜'+p.high+'回'}</span><span>${load===null?ex.mode==='weight'?'重量を調整':ex.mode==='band'?'張りを調整':ex.mode==='power'?'速度を優先':'自重・姿勢を調整':load+'kg'}</span><span>休憩${p.rest/60}分</span></div><p>${escape(ex.cue)}</p>${p.auto?`<div class="fields"><label>前回の重量（${escape(ex.unit)}）<input type="number" min="0.25" max="1000" step="0.25" data-record="${escape(ex.id)}" data-field="weight" value="${escape(r.weight||'')}"></label><label>挙がった回数<input type="number" min="1" max="10" data-record="${escape(ex.id)}" data-field="reps" value="${escape(r.reps||'8')}"></label><label>あと何回できた？<select data-record="${escape(ex.id)}" data-field="rir">${[0,1,2,3,4].map(n=>`<option value="${n}" ${String(r.rir??'2')===String(n)?'selected':''}>${n}回</option>`).join('')}</select></label><label>この種目の刻み（kg）<input type="number" min="0.25" max="20" step="0.25" data-record="${escape(ex.id)}" data-field="step" value="${escape(r.step||$('step').value)}"></label>${special?`<label>このバー自体の重量（kg）<input type="number" min="0.25" max="100" step="0.25" placeholder="実物の重量を入力" data-record="${escape(ex.id)}" data-field="bar" value="${escape(r.bar||'')}"></label>`:''}</div><p>${special&&!r.bar?'このバー自体の重量を確認して入力してください。':!r.weight?'記録がなければ軽い負荷で試してください。':load===null?'記録・回数・刻みを確認してください。':'同じ種目と器具の記録から推定した開始重量です。姿勢と余裕回数で調整してください。'}</p>`:'<p>この種目は軽い負荷からフォームを確認し、重量を自動計算せずに調整します。</p>'}</article>`}).join('')}
 function renderRM(){let x=estimate(Number($('rm-weight').value),Number($('rm-reps').value));let n=x?.[$('rm-method').value];$('rm-result').textContent=n==null?'重量と1〜10回の記録を入力してください。':'推定1RM：約'+n.toFixed(2)+'kg';$('rm-table').querySelector('tbody').innerHTML=DATA.rmTable.map(([pct,reps])=>`<tr><td>${pct}%</td><td>${reps}回</td><td>${n==null?'—':(n*pct/100).toFixed(2)+'kg'}</td></tr>`).join('')}
 const STORE='kintore-static-plan-v1';function persist(){localStorage.setItem(STORE,JSON.stringify(state.saved));renderSaved()}
 function renderSaved(){$('saved').innerHTML=state.saved.map((item,i)=>`<button class="subtle" data-load="${i}">${escape(new Date(item.date).toLocaleString('ja-JP'))} · ${escape(item.ids.length)}種目を開く</button>`).join('')}
@@ -36,7 +84,8 @@ function validRecord(r){
 }
 function validPlans(plans){
  return Array.isArray(plans)&&plans.length<=10&&plans.every(p=>
-  keysOnly(p,['date','ids','goal','gear','parts','level','step','bar','records','method'])&&
+  keysOnly(p,['date','ids','goal','gear','parts','level','step','bar','records','method',...trainingOptions])&&
+  trainingOptions.every(name=>p[name]===undefined||typeof p[name]==='boolean')&&
   typeof p.date==='string'&&p.date.length<=40&&Number.isFinite(Date.parse(p.date))&&
   goals.some(g=>g.id===p.goal)&&listOf(p.gear,Object.keys(equipment))&&listOf(p.parts,Object.keys(muscles))&&
   inRange(p.level,0,2,1)&&inRange(p.step,.25,20,.25)&&inRange(p.bar,0,50,.5)&&
@@ -55,8 +104,12 @@ $('level').onchange=()=>{invalidate();renderChoices()};$('count').onchange=inval
 $('search').oninput=renderSearch;$('available').onchange=renderSearch;$('search-results').onclick=e=>{let b=e.target.closest('[data-ex]');if(!b)return;let id=b.dataset.ex;if(state.manual.has(id))state.manual.delete(id);else if(state.manual.size<15)state.manual.add(id);else {$('match-count').textContent='15種目まで選べます。追加するには選択済みの種目を外してください。';return}invalidate();renderChoices()};
 $('generate').onclick=()=>{let step=Number($('step').value),bar=Number($('bar').value);if(!$('step').checkValidity()||!$('bar').checkValidity()||!$('bar').value||!(step>=.25&&step<=20&&bar>=0&&bar<=50)){$('status').textContent='刻みは0.25〜20kg、直線バーは0〜50kgで入力してください。';return}renderPlan()};
 $('result').addEventListener('change',e=>{let el=e.target;if(!el.dataset.record)return;let id=el.dataset.record;state.records[id]??={};state.records[id][el.dataset.field]=el.value;updateResult()});
-$('save').onclick=()=>{if(!state.plan.length){$('save-status').textContent='先にメニューを表示してください。';return}const previous=state.saved;state.saved=previous.slice();state.saved.unshift({date:new Date().toISOString(),goal:state.goal,gear:[...state.gear],parts:[...state.parts],level:$('level').value,step:$('step').value,bar:$('bar').value,ids:state.plan.map(e=>e.id),method:$('rm-method').value,records:JSON.parse(JSON.stringify(Object.fromEntries(state.plan.filter(e=>state.records[e.id]).map(e=>[e.id,state.records[e.id]]))))});state.saved=state.saved.slice(0,10);try{if(!validPlans(state.saved))throw Error();persist();$('save-status').textContent='このブラウザに保存しました。'}catch{state.saved=previous;$('save-status').textContent='保存できませんでした。ブラウザの設定をご確認ください。'}};
-$('saved').onclick=e=>{let b=e.target.closest('[data-load]');if(!b)return;let x=state.saved[Number(b.dataset.load)];if(!x)return;state.goal=goals.some(g=>g.id===x.goal)?x.goal:'hypertrophy';state.gear=new Set(x.gear||[]);state.parts=new Set(x.parts||[]);state.manual=new Set(x.ids);state.records=JSON.parse(JSON.stringify(x.records));$('rm-method').value=x.method||'average';renderRM();$('level').value=x.level||'0';$('step').value=x.step||'2.5';$('bar').value=x.bar||'20';renderChoices();renderPlan()};
+$('save').onclick=()=>{if(!state.plan.length){$('save-status').textContent='先にメニューを表示してください。';return}const previous=state.saved;state.saved=previous.slice();state.saved.unshift({date:new Date().toISOString(),goal:state.goal,gear:[...state.gear],parts:[...state.parts],level:$('level').value,step:$('step').value,bar:$('bar').value,ids:state.plan.map(e=>e.id),method:$('rm-method').value,bfr:optionEnabled('bfr'),belt:optionEnabled('belt'),records:JSON.parse(JSON.stringify(Object.fromEntries(state.plan.filter(e=>state.records[e.id]).map(e=>[e.id,state.records[e.id]]))))});state.saved=state.saved.slice(0,10);try{if(!validPlans(state.saved))throw Error();persist();$('save-status').textContent='このブラウザに保存しました。'}catch{state.saved=previous;$('save-status').textContent='保存できませんでした。ブラウザの設定をご確認ください。'}};
+$('saved').onclick=e=>{let b=e.target.closest('[data-load]');if(!b)return;let x=state.saved[Number(b.dataset.load)];if(!x)return;state.goal=goals.some(g=>g.id===x.goal)?x.goal:'hypertrophy';state.gear=new Set(x.gear||[]);state.parts=new Set(x.parts||[]);state.manual=new Set(x.ids);
+for (const name of trainingOptions) {
+ document.querySelector(`input[name="${name}"][value="${x[name] === true ? 'on' : 'off'}"]`).checked = true;
+}
+state.records=JSON.parse(JSON.stringify(x.records));$('rm-method').value=x.method||'average';renderRM();$('level').value=x.level||'0';$('step').value=x.step||'2.5';$('bar').value=x.bar||'20';renderChoices();renderPlan()};
 $('export').onclick=()=>{if(!state.saved.length){$('save-status').textContent='先にメニューを保存してください。';return}let blob=new Blob([JSON.stringify({format:'kintore-static-plan',version:1,plans:state.saved},null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='kintore-static-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)};
 $('import').onchange=async e=>{let file=e.target.files?.[0];if(!file)return;try{if(file.size>256000)throw Error();let x=JSON.parse(await file.text());if(!validBackup(x))throw Error();if(state.saved.length&&!confirm('保存中のメニューを読み込んだ内容で置き換えますか？'))return;
 localStorage.setItem(STORE,JSON.stringify(x.plans));state.saved=x.plans;renderSaved();$('save-status').textContent='保存データを読み込みました。'}catch{$('save-status').textContent='読み込めませんでした。書き出したJSONファイルと端末の空き容量を確認してください。'}finally{e.target.value=''}};

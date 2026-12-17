@@ -1,5 +1,5 @@
 const prefix='kintore-shohosen-v';
-const cacheName=prefix+'505-static';
+const cacheName=prefix+'506-static';
 const assets=['./','./index.html','./style.css','./script.js','./favicon.svg','./og.png','./manifest.webmanifest','./images/favicon.svg','./images/og.png','./images/og.png?v=504'];
 const allowed=new Set(assets.map(path=>new URL(path,self.registration.scope).href));
 self.addEventListener('install',event=>event.waitUntil(
